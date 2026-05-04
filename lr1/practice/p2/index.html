@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../../../img/favicon.ico">
+        <title>Практика 1.2. Настройка БД, SQLModel и миграции через Alembic - BookSharingWeb — отчёт</title>
+        <link href="../../../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../../../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../../../css/brands.min.css" rel="stylesheet">
+        <link href="../../../css/solid.min.css" rel="stylesheet">
+        <link href="../../../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../../../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" >
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" disabled>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="../../..">BookSharingWeb — отчёт</a>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#12-sqlmodel-alembic" class="nav-link">Практика 1.2. Настройка БД, SQLModel и миграции через Alembic</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#1" class="nav-link">1. Установка зависимостей</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#2" class="nav-link">2. Подключение к базе</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#3" class="nav-link">3. Создание моделей</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#4" class="nav-link">4. Обновление эндпоинтов и создание новых</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="12-sqlmodel-alembic">Практика 1.2. Настройка БД, SQLModel и миграции через Alembic</h1>
+<h2 id="1">1. Установка зависимостей</h2>
+<p>Для того чтобы реализовывать взаимодействие с БД не чистыми SQL-запросами при разработке приложений обычно используют ORM.
+Для этого в FastApi используется SQLModel, которая была установлена командой: <code>pip install sqlmodel</code> и драйвер
+для работы с PostgreSQL <code>pip install psycopg2-binary</code>.</p>
+<h2 id="2">2. Подключение к базе</h2>
+<p>После установки всех зависимостей был реализован файл с подключением к БД. В подобном файле описывается 
+способ подключения к БД и реализованы дополнительные методы, упрощающие инициализацию и взаимодействие с БД.</p>
+<p><code>connection.py</code></p>
+<pre><code class="language-python">from sqlmodel import SQLModel, Session, create_engine
+import models
+
+db_url = 'postgresql://postgres:SmiSup704@localhost/booksharing'
+engine = create_engine(db_url, echo=True)
+
+def init_db():
+    SQLModel.metadata.create_all(engine)
+
+
+def get_session():
+    with Session(engine) as session:
+        yield session
+</code></pre>
+<h2 id="3">3. Создание моделей</h2>
+<p>Чтобы классы моделей можно было инициализировать в БД, необходимо в параметры класса передать в качестве наследника
+класс SQLModel и в аргументах указать table=true</p>
+<p><code>models.py</code></p>
+<pre><code class="language-python">from datetime import datetime
+from typing import Optional, List
+from sqlmodel import SQLModel, Field, Relationship
+from enum import Enum
+
+class Status(str, Enum):
+    ACTIVE = &quot;ACTIVE&quot;
+    SOLD = &quot;SOLD&quot;
+    BOOKED = &quot;BOOKED&quot;
+
+class Condition(str, Enum):
+    NEW = &quot;NEW&quot;
+    GOOD = &quot;GOOD&quot;
+    SATISFACTORY = &quot;SATISFACTORY&quot;
+    BAD = &quot;BAD&quot;
+
+class DealStatus(str, Enum):
+    ACTIVE = &quot;ACTIVE&quot;
+    FINISHED = &quot;FINISHED&quot;
+
+class Profile(SQLModel, table=True):
+    __tablename__ = &quot;profiles&quot;
+    id: int = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key=&quot;users.id&quot;, unique=True, nullable=False, ondelete=&quot;CASCADE&quot;)
+    age: Optional[int] = Field(default=None, ge=7, le=100)
+    address: Optional[str] = Field(default=None, max_length=200)
+    description: Optional[str] = Field(default=None)
+
+
+class User(SQLModel, table=True):
+    __tablename__ = &quot;users&quot;
+    id: int = Field(default=None, primary_key=True)
+    username: str = Field(max_length=30, nullable=False)
+    email: str = Field(unique=True, nullable=False)
+    password: str = Field(nullable=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    profile: Optional[Profile] = Relationship(sa_relationship_kwargs={
+            &quot;cascade&quot;: &quot;all, delete-orphan&quot;,
+            &quot;passive_deletes&quot;: True
+        })
+    books: Optional[List[&quot;Book&quot;]] = Relationship(back_populates=&quot;user&quot;, sa_relationship_kwargs={
+            &quot;cascade&quot;: &quot;all, delete-orphan&quot;,
+            &quot;passive_deletes&quot;: True
+        })
+    chats: Optional[List[&quot;UserChat&quot;]] = Relationship(back_populates=&quot;user&quot;, sa_relationship_kwargs={
+            &quot;cascade&quot;: &quot;all, delete-orphan&quot;,
+            &quot;passive_deletes&quot;: True
+        })
+    messages: Optional[List[&quot;Message&quot;]] = Relationship(back_populates=&quot;sender&quot;, sa_relationship_kwargs={
+            &quot;cascade&quot;: &quot;all, delete-orphan&quot;,
+            &quot;passive_deletes&quot;: True
+        })
+
+class Book(SQLModel, table=True):
+    __tablename__ = &quot;books&quot;
+    id: int = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key=&quot;users.id&quot;, nullable=False, ondelete=&quot;CASCADE&quot;)
+    title: str = Field(max_length=200, nullable=False)
+    author: str = Field(max_length=100, nullable=False)
+    photo: Optional[str] = Field(default=None)
+    description: Optional[str] = Field(default=None, max_length=5000)
+    genre: Optional[str] = Field(default=None, max_length=50)
+    language: Optional[str] = Field(default=None, max_length=30)
+    status: Status = Field(nullable=False)
+    condition: Condition = Field(nullable=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    user: User = Relationship(back_populates=&quot;books&quot;)
+
+class Deal(SQLModel, table=True):
+    __tablename__ = &quot;deals&quot;
+    id: int = Field(default=None, primary_key=True)
+    owner_id: Optional[int] = Field(foreign_key=&quot;users.id&quot;, nullable=True, ondelete=&quot;SET NULL&quot;)
+    request_user_id: Optional[int] = Field(foreign_key=&quot;users.id&quot;, nullable=True, ondelete=&quot;SET NULL&quot;)
+    book_id: Optional[int] = Field(foreign_key=&quot;books.id&quot;, nullable=True, ondelete=&quot;SET NULL&quot;)
+    status: DealStatus = Field(default=DealStatus.ACTIVE)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: Optional[datetime] = Field(default=None)
+
+    owner: Optional[User] = Relationship(sa_relationship_kwargs={&quot;foreign_keys&quot;: &quot;Deal.owner_id&quot;})
+    request_user: Optional[User] = Relationship(sa_relationship_kwargs={&quot;foreign_keys&quot;: &quot;Deal.request_user_id&quot;})
+    book: Optional[Book] = Relationship(sa_relationship_kwargs={&quot;foreign_keys&quot;: &quot;Deal.book_id&quot;})
+
+class UserChat(SQLModel, table=True):
+    __tablename__ = &quot;user_chats&quot;
+    id: int = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key=&quot;users.id&quot;, nullable=False, ondelete=&quot;CASCADE&quot;)
+    chat_id: int = Field(foreign_key=&quot;chats.id&quot;, nullable=False, ondelete=&quot;CASCADE&quot;)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    user: User = Relationship(back_populates=&quot;chats&quot;)
+    chat: &quot;Chat&quot; = Relationship(back_populates=&quot;participants&quot;)
+
+class Chat(SQLModel, table=True):
+    __tablename__ = &quot;chats&quot;
+    id: int = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200, nullable=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    participants: List[UserChat] = Relationship(back_populates=&quot;chat&quot;, sa_relationship_kwargs={
+            &quot;cascade&quot;: &quot;all, delete-orphan&quot;,
+            &quot;passive_deletes&quot;: True,
+        },)
+    messages: List[&quot;Message&quot;] = Relationship(back_populates=&quot;chat&quot;, sa_relationship_kwargs={
+            &quot;cascade&quot;: &quot;all, delete-orphan&quot;,
+            &quot;passive_deletes&quot;: True
+        })
+
+class Message(SQLModel, table=True):
+    __tablename__ = &quot;messages&quot;
+    id: int = Field(default=None, primary_key=True)
+    chat_id: int = Field(foreign_key=&quot;chats.id&quot;, nullable=False, ondelete=&quot;CASCADE&quot;)
+    sender_id: int = Field(foreign_key=&quot;users.id&quot;, nullable=True, ondelete=&quot;SET NULL&quot;)
+    content: str = Field(max_length=5000, nullable=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    chat: Chat = Relationship(back_populates=&quot;messages&quot;)
+    sender: User = Relationship(back_populates=&quot;messages&quot;)
+</code></pre>
+<p>Чтобы описанные таблицы были созданы в main.py был добавлен метод lifespan:</p>
+<pre><code class="language-python">@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    print(&quot;Database initialized&quot;)
+    yield
+
+app = FastAPI(lifespan=lifespan)
+</code></pre>
+<h2 id="4">4. Обновление эндпоинтов и создание новых</h2>
+<p>После реализации таблиц необходимо обновить все ранее созданные эндпоинты и создать все необходимые для полноценной 
+работы API.</p>
+<pre><code class="language-python"># Работа с Deal
+@app.get(&quot;/deal_list&quot;)
+def deal_list(session=Depends(get_session)) -&gt; List[DealResponse]:
+    stmt = select(Deal).options(selectinload(Deal.book))
+    return session.exec(stmt).all()
+
+@app.get(&quot;/deal/{deal_id}&quot;, response_model=DealDetailResponse)
+def deal_by_id(deal_id: int, session=Depends(get_session)) -&gt; DealDetailResponse:
+    stmt = (
+        select(Deal)
+        .where(Deal.id == deal_id)
+        .options(
+            selectinload(Deal.owner),
+            selectinload(Deal.request_user),
+            selectinload(Deal.book),
+        )
+    )
+    deal = session.exec(stmt).first()
+    if not deal:
+        raise HTTPException(status_code=404, detail=&quot;Deal not found&quot;)
+    return deal
+
+@app.post(&quot;/deal&quot;)
+def create_deal(deal: DealCreate, session=Depends(get_session)) -&gt; TypedDict('Response', {&quot;status&quot;: int, &quot;data&quot;: DealResponse}):
+    user_owner = session.get(User, deal.owner_id)
+    if not user_owner:
+        raise HTTPException(status_code=404, detail=&quot;User owner not exist&quot;)
+
+    user_request = session.get(User, deal.request_user_id)
+    if not user_request:
+        raise HTTPException(status_code=404, detail=&quot;User request not exist&quot;)
+
+    book = session.get(Book, deal.book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail=&quot;Book not exist&quot;)
+
+    deal_if_exist = session.exec(
+        select(Deal).where(Deal.book_id == deal.book_id)
+    ).first()
+    if deal_if_exist:
+        raise HTTPException(status_code=404, detail=&quot;Deal for this book already exist&quot;)
+
+    db_deal = Deal(**deal.model_dump())
+    session.add(db_deal)
+    session.commit()
+    session.refresh(db_deal)
+    return {&quot;status&quot;: 200, &quot;data&quot;: DealResponse.model_validate(db_deal)}
+
+@app.delete(&quot;/deal/{deal_id}&quot;)
+def delete_deal(deal_id: int, session=Depends(get_session)) -&gt; dict:
+    db_deal = session.get(Deal, deal_id)
+    if not db_deal:
+        raise HTTPException(status_code=404, detail=&quot;Deal not found&quot;)
+    session.delete(db_deal)
+    session.commit()
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+@app.patch(&quot;/deal/{deal_id}&quot;)
+def update_deal(deal_id: int, deal: DealUpdate, session=Depends(get_session)) -&gt; DealResponse:
+    db_deal = session.get(Deal, deal_id)
+    if not db_deal:
+        raise HTTPException(status_code=404, detail=&quot;Deal not found&quot;)
+    deal_data = deal.model_dump(exclude_unset=True)
+    for key, value in deal_data.items():
+        setattr(db_deal, key, value)
+    session.add(db_deal)
+    session.commit()
+    session.refresh(db_deal)
+    return DealResponse.model_validate(db_deal)
+
+
+# Работа с Book
+@app.get(&quot;/book_list&quot;)
+def book_list(page: int = 1, size: int = 1, session=Depends(get_session)) -&gt; dict:
+    if page &lt; 1:
+        raise HTTPException(status_code=400, detail=&quot;Page must be &gt;= 1&quot;)
+    if size &lt; 1 or size &gt; 100:
+        raise HTTPException(status_code=400, detail=&quot;Size must be between 1 and 100&quot;)
+
+    skip = (page - 1) * size
+    total = session.exec(select(func.count()).select_from(Book)).one()
+    books = session.exec(
+        select(Book).offset(skip).limit(size)
+    ).all()
+
+    return {
+        &quot;items&quot;: books,
+        &quot;total&quot;: total,
+        &quot;page&quot;: page,
+        &quot;size&quot;: size,
+        &quot;pages&quot;: (total + size - 1)
+    }
+
+@app.get(&quot;/book/{book_id}&quot;)
+def book_by_id(book_id: int, session=Depends(get_session)) -&gt; BookDetailResponse:
+    book = session.get(Book, book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail=&quot;Book not found&quot;)
+    return book
+
+@app.post(&quot;/book&quot;)
+def create_book(book: BookCreate, session=Depends(get_session)) -&gt; TypedDict('Response', {&quot;status&quot;: int, &quot;data&quot;: BookResponse}):
+    user = session.get(User, book.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail=&quot;User not exist&quot;)
+    data = book.model_dump(mode=&quot;json&quot;)
+    db_book = Book(**data)
+    session.add(db_book)
+    session.commit()
+    session.refresh(db_book)
+    return {&quot;status&quot;: 200, &quot;data&quot;: BookResponse.model_validate(db_book)}
+
+@app.delete(&quot;/book/{book_id}&quot;)
+def delete_book(book_id: int, session=Depends(get_session)):
+    book = session.get(Book, book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail=&quot;Book not found&quot;)
+    session.delete(book)
+    session.commit()
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+@app.patch(&quot;/book/{book_id}&quot;)
+def update_book(book_id: int, book: BookUpdate, session=Depends(get_session)) -&gt; BookResponse:
+    db_book = session.get(Book, book_id)
+    if not db_book:
+        raise HTTPException(status_code=404, detail=&quot;Book not found&quot;)
+    book_data = book.model_dump(mode=&quot;json&quot;, exclude_unset=True)
+    for key, value in book_data.items():
+        setattr(db_book, key, value)
+    session.add(db_book)
+    session.commit()
+    session.refresh(db_book)
+    return db_book
+
+
+# Работа с Profile
+@app.get(&quot;/profile_list&quot;)
+def profile_list(session=Depends(get_session)) -&gt; List[ProfileResponse]:
+    return session.exec(select(Profile)).all()
+
+@app.get(&quot;/profile/{profile_id}&quot;)
+def get_profile(profile_id: int, session=Depends(get_session)) -&gt; ProfileResponse:
+    db_profile = session.get(Profile, profile_id)
+    if not db_profile:
+        raise HTTPException(status_code=404, detail=&quot;Profile not found&quot;)
+    return db_profile
+
+@app.post(&quot;/profile&quot;)
+def create_profile(profile: ProfileCreate, session=Depends(get_session)) -&gt; TypedDict('Response', {&quot;status&quot;: int, &quot;data&quot;: ProfileResponse}):
+    # Проверяем, что пользователь существует
+    user = session.get(User, profile.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail=&quot;User not found&quot;)
+
+    db_profile = Profile(**profile.model_dump())
+    session.add(db_profile)
+    session.commit()
+    session.refresh(db_profile)
+    return {&quot;status&quot;: 200, &quot;data&quot;: ProfileResponse.model_validate(db_profile)}
+
+@app.delete(&quot;/profile/{profile_id}&quot;)
+def delete_profile(profile_id: int, session=Depends(get_session)):
+    profile = session.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail=&quot;Profile not found&quot;)
+    session.delete(profile)
+    session.commit()
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+@app.patch(&quot;/profile/{profile_id}&quot;)
+def update_profile(profile_id: int, profile: ProfileBase, session=Depends(get_session)) -&gt; ProfileResponse:
+    db_profile = session.get(Profile, profile_id)
+    if not db_profile:
+        raise HTTPException(status_code=404, detail=&quot;Profile not found&quot;)
+    profile_data = profile.model_dump(exclude_unset=True)
+    for key, value in profile_data.items():
+        setattr(db_profile, key, value)
+    session.add(db_profile)
+    session.commit()
+    session.refresh(db_profile)
+    return db_profile
+
+# Работа с User
+@app.get(&quot;/user_list&quot;)
+def user_list(session=Depends(get_session)) -&gt; List[UserResponse]:
+    return session.exec(select(User)).all()
+
+@app.get(&quot;/user/{user_id}&quot;)
+def get_user(user_id: int, session=Depends(get_session)) -&gt; UserDetailResponse:
+    stmt = (
+        select(User)
+        .where(User.id == user_id)
+        .options(
+            selectinload(User.profile),
+            selectinload(User.books),
+            selectinload(User.chats).selectinload(UserChat.chat),
+        )
+    )
+    db_user = session.exec(stmt).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail=&quot;User not found&quot;)
+    return db_user
+
+@app.post(&quot;/user&quot;)
+def create_user(user: UserBase, session=Depends(get_session)) -&gt; TypedDict('Response', {&quot;status&quot;: int, &quot;data&quot;: UserResponse}):
+    # Проверяем уникальность email
+    existing = session.exec(select(User).where(User.email == user.email)).first()
+    if existing:
+        raise HTTPException(status_code=400, detail=&quot;Email already registered&quot;)
+
+    db_user = User(**user.model_dump())
+    session.add(db_user)
+    session.commit()
+    session.refresh(db_user)
+    return {&quot;status&quot;: 200, &quot;data&quot;: UserResponse.model_validate(db_user)}
+
+@app.delete(&quot;/user/{user_id}&quot;)
+def delete_user(user_id: int, session=Depends(get_session)):
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail=&quot;Profile not found&quot;)
+    session.delete(user)
+    session.commit()
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+@app.patch(&quot;/user/{user_id}&quot;)
+def update_user(user_id: int, user: UserUpdate, session=Depends(get_session)) -&gt; UserResponse:
+    db_user = session.get(User, user_id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail=&quot;Profile not found&quot;)
+    user_data = user.model_dump(exclude_unset=True)
+
+    if &quot;email&quot; in user_data and user_data[&quot;email&quot;] != db_user.email:
+        existing = session.exec(select(User).where(User.email == user_data[&quot;email&quot;])).first()
+        if existing:
+            raise HTTPException(status_code=400, detail=&quot;Email already registered&quot;)
+
+    for key, value in user_data.items():
+        setattr(db_user, key, value)
+    session.add(db_user)
+    session.commit()
+    session.refresh(db_user)
+    return db_user
+
+# Работа с Chat
+@app.get(&quot;/chat_list&quot;)
+def chat_list(session=Depends(get_session)) -&gt; List[ChatResponse]:
+    return session.exec(select(Chat)).all()
+
+@app.get(&quot;/chat/{chat_id}&quot;)
+def chat_by_id(chat_id: int, session=Depends(get_session)) -&gt; ChatResponse:
+    chat = session.get(Chat, chat_id)
+    if not chat:
+        raise HTTPException(status_code=404, detail=&quot;Chat not found&quot;)
+    chat.messages.sort(key=lambda m: m.created_at)
+    return chat
+
+@app.post(&quot;/chat&quot;)
+def create_chat(chat: ChatCreate, session=Depends(get_session)) -&gt; TypedDict('Response',
+                                                                             {&quot;status&quot;: int, &quot;data&quot;: ChatResponse}):
+    participant_ids = list(set(chat.participant_ids))
+    if len(participant_ids) != 2:
+        raise HTTPException(status_code=400, detail=&quot;Chat can be created for two different users&quot;)
+
+    u1, u2 = participant_ids
+
+    # Ищем общий чат
+    existing_chat_id = session.exec(
+        select(UserChat.chat_id)
+        .where(UserChat.user_id.in_([u1, u2]))
+        .group_by(UserChat.chat_id)
+        .having(func.count(func.distinct(UserChat.user_id)) == 2)
+    ).first()
+
+    if existing_chat_id:
+        raise HTTPException(status_code=400, detail=f&quot;Chat already exists for these participants&quot;)
+
+    # Создаем чат
+    db_chat = Chat(title=chat.title)
+    session.add(db_chat)
+    session.commit()
+    session.refresh(db_chat)
+
+    # Добавляем участников
+    for user_id in chat.participant_ids:
+        user_chat = UserChat(
+            user_id=user_id,
+            chat_id=db_chat.id
+        )
+        session.add(user_chat)
+
+    session.commit()
+    session.refresh(db_chat)
+
+    return {&quot;status&quot;: 200, &quot;data&quot;: ChatResponse.model_validate(db_chat)}
+
+
+@app.delete(&quot;/chat/{chat_id}&quot;)
+def delete_chat(chat_id: int, session=Depends(get_session)) -&gt; dict:
+    db_chat = session.get(Chat, chat_id)
+    if not db_chat:
+        raise HTTPException(status_code=404, detail=&quot;Chat not found&quot;)
+
+    session.delete(db_chat)
+    session.commit()
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+
+@app.patch(&quot;/chat/{chat_id}&quot;)
+def update_chat(chat_id: int, chat: ChatBase, session=Depends(get_session)) -&gt; ChatResponse:
+    db_chat = session.get(Chat, chat_id)
+    if not db_chat:
+        raise HTTPException(status_code=404, detail=&quot;Chat not found&quot;)
+
+    chat_data = chat.model_dump(exclude_unset=True)
+    for key, value in chat_data.items():
+        setattr(db_chat, key, value)
+
+    session.add(db_chat)
+    session.commit()
+    session.refresh(db_chat)
+    return ChatResponse.model_validate(db_chat)
+
+# Работа с Message
+@app.get(&quot;/chat/{chat_id}/messages&quot;)
+def message_list(chat_id: int, session=Depends(get_session)) -&gt; List[MessageResponse]:
+    messages = session.exec(
+        select(Message)
+        .where(Message.chat_id == chat_id)
+        .order_by(Message.created_at)
+        .options(selectinload(Message.sender))
+    ).all()
+    return messages
+
+
+@app.get(&quot;/message/{message_id}&quot;)
+def message_by_id(message_id: int, session=Depends(get_session)) -&gt; MessageResponse:
+    message = session.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail=&quot;Message not found&quot;)
+    return message
+
+
+@app.post(&quot;/message&quot;)
+def create_message(message: MessageCreate, session=Depends(get_session)) -&gt; TypedDict('Response', {&quot;status&quot;: int,
+                                                                                                   &quot;data&quot;: MessageResponse}):
+    # Проверяем существование чата
+    chat = session.get(Chat, message.chat_id)
+    if not chat:
+        raise HTTPException(status_code=404, detail=&quot;Chat not found&quot;)
+
+    # Проверяем, является ли отправитель участником чата
+    participant = session.exec(
+        select(UserChat).where(
+            UserChat.chat_id == message.chat_id,
+            UserChat.user_id == message.sender_id
+        )
+    ).first()
+
+    if not participant:
+        raise HTTPException(status_code=403, detail=&quot;User is not a participant of this chat&quot;)
+
+    db_message = Message(**message.model_dump())
+    session.add(db_message)
+    session.commit()
+    session.refresh(db_message)
+    return {&quot;status&quot;: 200, &quot;data&quot;: MessageResponse.model_validate(db_message)}
+
+
+@app.delete(&quot;/message/{message_id}&quot;)
+def delete_message(message_id: int, session=Depends(get_session)) -&gt; dict:
+    db_message = session.get(Message, message_id)
+    if not db_message:
+        raise HTTPException(status_code=404, detail=&quot;Message not found&quot;)
+
+    session.delete(db_message)
+    session.commit()
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+
+@app.patch(&quot;/message/{message_id}&quot;)
+def update_message(message_id: int, message: MessageBase, session=Depends(get_session)) -&gt; MessageResponse:
+    db_message = session.get(Message, message_id)
+    if not db_message:
+        raise HTTPException(status_code=404, detail=&quot;Message not found&quot;)
+
+    message_data = message.model_dump(exclude_unset=True)
+    for key, value in message_data.items():
+        setattr(db_message, key, value)
+
+    session.add(db_message)
+    session.commit()
+    session.refresh(db_message)
+    return MessageResponse.model_validate(db_message)
+
+
+# Дополнительные эндпоинты
+@app.get(&quot;/user/{user_id}/chats&quot;)
+def user_chats(user_id: int, session=Depends(get_session)) -&gt; List[ChatResponse]:
+    user_chats = session.exec(
+        select(Chat)
+        .join(UserChat)
+        .where(UserChat.user_id == user_id)
+    ).all()
+    return user_chats
+
+@app.get(&quot;/user/{user_id}/deals&quot;)
+def user_deals(user_id: int, session=Depends(get_session)) -&gt; List[DealDetailResponse]:
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail=&quot;User not found&quot;)
+
+    stmt = (
+        select(Deal)
+        .where((Deal.owner_id == user_id) | (Deal.request_user_id == user_id))
+        .order_by(Deal.created_at.desc())
+        .options(
+            selectinload(Deal.book),
+            selectinload(Deal.owner),
+            selectinload(Deal.request_user),
+        )
+    )
+    return session.exec(stmt).all()
+
+if __name__==&quot;__main__&quot;:
+    uvicorn.run(&quot;main:app&quot;, reload=True)
+</code></pre>
+<p>Для удобства были созданы схемы pydantic для ответов и запросов:</p>
+<pre><code class="language-python">from pydantic import BaseModel, Field, HttpUrl, ConfigDict, EmailStr
+from datetime import datetime
+from typing import Optional, List
+from models import Status, Condition, DealStatus
+
+class UserBase(BaseModel):
+    username: str = Field(min_length=3, max_length=30)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=100)
+
+class UserUpdate(BaseModel):
+    username: str = Field(min_length=3, max_length=30)
+    email: EmailStr
+class UserResponse(UserUpdate):
+    id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class UserShortResponse(BaseModel):
+    id: int
+    username: str
+    email: EmailStr
+
+    model_config = ConfigDict(from_attributes=True)
+
+class UserDetailResponse(UserUpdate):
+    profile: Optional[&quot;ProfileResponse&quot;] = None
+    books: List[&quot;BookResponse&quot;] = []
+    chats: List[&quot;UserChatResponse&quot;] = []
+
+class BookBase(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    author: str = Field(min_length=1, max_length=100)
+    photo: Optional[HttpUrl] = None
+    description: Optional[str] = Field(None, max_length=5000)
+    genre: Optional[str] = Field(None, max_length=50)
+    language: Optional[str] = Field(None, max_length=30)
+    status: Status
+    condition: Condition
+
+
+class BookCreate(BookBase):
+    user_id: int = Field(gt=0)
+
+class BookUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    author: Optional[str] = Field(None, min_length=1, max_length=100)
+    photo: Optional[HttpUrl] = None
+    description: Optional[str] = Field(None, max_length=5000)
+    genre: Optional[str] = Field(None, max_length=50)
+    language: Optional[str] = Field(None, max_length=30)
+    status: Optional[Status] = None
+    condition: Optional[Condition] = None
+
+class BookResponse(BookBase):
+    id: int
+    user_id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class BookShortResponse(BaseModel):
+    id: int
+    title: str
+    author: str
+    photo: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class BookDetailResponse(BookBase):
+    user: UserShortResponse
+    model_config = ConfigDict(from_attributes=True)
+
+class ProfileBase(BaseModel):
+    age: Optional[int] = Field(None, ge=7, le=100)
+    address: Optional[str] = Field(None, max_length=200)
+    description: Optional[str] = None
+
+class ProfileCreate(ProfileBase):
+    user_id: int = Field(gt=0)
+
+class ProfileResponse(ProfileBase):
+    id: int
+    user_id: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DealBase(BaseModel):
+    status: DealStatus = DealStatus.ACTIVE
+
+class DealCreate(DealBase):
+    owner_id: int = Field(gt=0)
+    request_user_id: int = Field(gt=0)
+    book_id: int = Field(gt=0)
+
+class DealUpdate(BaseModel):
+    status: Optional[DealStatus] = None
+
+class DealResponse(DealBase):
+    id: int
+    owner_id: int
+    request_user_id: int
+    book_id: int
+    book: Optional[BookShortResponse] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class DealDetailResponse(BaseModel):
+    id: int
+    status: str
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    owner: UserShortResponse
+    request_user: UserShortResponse
+    book: BookShortResponse
+
+    model_config = ConfigDict(from_attributes=True)
+
+class ChatBase(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+class ChatCreate(ChatBase):
+    participant_ids: list[int] = Field(min_length=2)
+
+class ChatResponse(ChatBase):
+    id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class ChatShortResponse(BaseModel):
+    id: int
+    title: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+class UserChatResponse(BaseModel):
+    id: int
+    chat: ChatShortResponse
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+class MessageBase(BaseModel):
+    content: str = Field(min_length=1, max_length=5000)
+
+class MessageCreate(MessageBase):
+    chat_id: int = Field(..., gt=0)
+    sender_id: int = Field(..., gt=0)
+
+class MessageResponse(MessageBase):
+    id: int
+    chat_id: int
+    sender_id: Optional[int] = None
+    sender: Optional[UserShortResponse] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class ChatWithMessagesResponse(BaseModel):
+    id: int
+    title: str
+    created_at: datetime
+    messages: List[MessageResponse] = []
+
+    model_config = ConfigDict(from_attributes=True)
+</code></pre></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../../../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "../../..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../../../js/base.js"></script>
+        <script src="../../../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

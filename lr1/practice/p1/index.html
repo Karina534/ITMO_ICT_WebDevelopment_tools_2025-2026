@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../../../img/favicon.ico">
+        <title>Практика 1.1. Создание базового приложения на FastAPI - BookSharingWeb — отчёт</title>
+        <link href="../../../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../../../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../../../css/brands.min.css" rel="stylesheet">
+        <link href="../../../css/solid.min.css" rel="stylesheet">
+        <link href="../../../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../../../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" >
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" disabled>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="../../..">BookSharingWeb — отчёт</a>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#11-fastapi" class="nav-link">Практика 1.1. Создание базового приложения на FastAPI</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#1" class="nav-link">1. Установка и запуск приложения</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#2" class="nav-link">2. Создание виртуальной БД</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#3-pydantic" class="nav-link">3. Добавление Pydantic, Аннотирование и документирование</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#4-" class="nav-link">4. Создание АПИ-эндпоинтов</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#5-api-books" class="nav-link">5. Добавление API и данных для вложенного объекта Books</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="11-fastapi">Практика 1.1. Создание базового приложения на FastAPI</h1>
+<h2 id="1">1. Установка и запуск приложения</h2>
+<p>Приложение было установлено командой: <code>pip install fastapi[all]</code></p>
+<p>В <code>main.py</code> файле был создан эндпойн, который возвращает строку:</p>
+<pre><code class="language-python">from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get(&quot;/&quot;)
+def hallo():
+    return {&quot;message&quot;: &quot;Hallo!&quot;}
+</code></pre>
+<p>Для запуска использовалась конструкция:</p>
+<pre><code class="language-python">if __name__==&quot;__main__&quot;:
+    uvicorn.run(&quot;main:app&quot;, reload=True)
+</code></pre>
+<h2 id="2">2. Создание виртуальной БД</h2>
+<p>В <code>main.py</code> был создан объект, имитирующий базу данных со следующим содержимым:</p>
+<pre><code class="language-python">temp_db = [{
+    &quot;id&quot;: 1,
+    &quot;owner&quot;: {
+        &quot;id&quot;: 1,
+        &quot;username&quot;: &quot;Dan&quot;,
+        &quot;email&quot;: &quot;dan@mail.ru&quot;,
+        &quot;password&quot;: &quot;password&quot;,
+        &quot;created_at&quot;: &quot;2026-03-10 12:16:00&quot;,
+    },
+    &quot;request&quot;: {
+        &quot;id&quot;: 2,
+        &quot;username&quot;: &quot;Pen&quot;,
+        &quot;email&quot;: &quot;pen@mail.ru&quot;,
+        &quot;password&quot;: &quot;password&quot;,
+        &quot;created_at&quot;: &quot;2026-03-11 12:16:00&quot;,
+    },
+    &quot;book&quot;: {
+        &quot;id&quot;: 1,
+        &quot;user_id&quot;: 1,
+        &quot;title&quot;: &quot;Peace and war&quot;,
+        &quot;author&quot;: &quot;Tolstoy&quot;,
+        &quot;language&quot;: &quot;Rus&quot;,
+        &quot;status&quot;: &quot;ACTIVE&quot;,
+        &quot;condition&quot;: &quot;NEW&quot;,
+        &quot;created_at&quot;: &quot;2026-03-12 12:16:00&quot;,
+    },
+    &quot;status&quot;: &quot;ACTIVE&quot;,
+    &quot;created_at&quot;: &quot;2026-03-15 12:16:00&quot;,
+    &quot;updated_at&quot;: &quot;2026-03-15 12:16:00&quot;
+    },
+    {
+    &quot;id&quot;: 2,
+    &quot;owner&quot;: {
+        &quot;id&quot;: 2,
+        &quot;username&quot;: &quot;Pen&quot;,
+        &quot;email&quot;: &quot;pen@mail.ru&quot;,
+        &quot;password&quot;: &quot;password&quot;,
+        &quot;created_at&quot;: &quot;2026-03-11 12:16:00&quot;
+    },
+    &quot;request&quot;: {
+        &quot;id&quot;: 1,
+        &quot;username&quot;: &quot;Dan&quot;,
+        &quot;email&quot;: &quot;dan@mail.ru&quot;,
+        &quot;password&quot;: &quot;password&quot;,
+        &quot;created_at&quot;: &quot;2026-03-10 12:16:00&quot;,
+    },
+    &quot;book&quot;: {
+        &quot;id&quot;: 2,
+        &quot;user_id&quot;: 2,
+        &quot;title&quot;: &quot;Jane Air&quot;,
+        &quot;author&quot;: &quot;Bronte&quot;,
+        &quot;language&quot;: &quot;Eng&quot;,
+        &quot;status&quot;: &quot;ACTIVE&quot;,
+        &quot;condition&quot;: &quot;NEW&quot;,
+        &quot;created_at&quot;: &quot;2026-03-12 12:16:00&quot;,
+    },
+    &quot;status&quot;: &quot;FINISHED&quot;,
+    &quot;created_at&quot;: &quot;2026-03-13 12:16:00&quot;,
+    &quot;updated_at&quot;: &quot;2026-03-15 12:16:00&quot;
+    }]
+</code></pre>
+<p>Из этой переменной будут браться данные для реализации базового CRUD-интерфейса.</p>
+<h2 id="3-pydantic">3. Добавление Pydantic, Аннотирование и документирование</h2>
+<p>Для каждого типа объекта БД была реализована собственная Pydantic-модель в файле <code>models.py</code>.</p>
+<pre><code class="language-python">from datetime import datetime
+from enum import Enum
+from typing import Optional
+from pydantic import BaseModel, Field, EmailStr, HttpUrl
+
+class User(BaseModel):
+    id: int
+    username: str
+    email: EmailStr
+    password: str
+    created_at: datetime
+
+class Profile(BaseModel):
+    id: int
+    user: User
+    age: Optional[int] = Field(None, ge=7, le=100)
+    address: Optional[str] = None
+    description: Optional[str] = None
+
+class Status(Enum):
+    active = &quot;ACTIVE&quot;
+    sold = &quot;SOLD&quot;
+    booked = &quot;BOOKED&quot;
+
+class Condition(Enum):
+    new = &quot;NEW&quot;
+    good = &quot;GOOD&quot;
+    satisfactory = &quot;SATISFACTORY&quot;
+    bad = &quot;BAD&quot;
+
+class DealSatus(Enum):
+    active = &quot;ACTIVE&quot;
+    finished = &quot;FINISHED&quot;
+
+class Book(BaseModel):
+    id: int
+    user_id: int
+    title: str = Field(min_length=1, max_length=200)
+    author: str = Field(min_length=1, max_length=100)
+    photo: Optional[HttpUrl] = None
+    description: Optional[str] = None
+    genre: Optional[str] = None
+    language: Optional[str] = None
+    status: Status
+    condition: Condition
+    created_at: datetime
+
+class Deal(BaseModel):
+    id: int
+    owner: User
+    request: User
+    book: Book
+    status: DealSatus = &quot;ACTIVE&quot;
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+class Chat(BaseModel):
+    id: int
+    title: str = Field(min_length=1, max_length=200)
+    created_at: datetime
+
+class Message(BaseModel):
+    id: int
+    chat: Chat
+    sender: User
+    content: str
+    created_at: datetime
+
+class UserChat(BaseModel):
+    id: int
+    user: User
+    chat: Chat
+    created_at: datetime
+</code></pre>
+<h2 id="4-">4. Создание АПИ-эндпоинтов</h2>
+<p>Для реализации CRUD-API в базовой имплементации приложения использовались специальные методы, описывающие 
+HTTP-запросы внутри веб-приложения. Все подобные методы вызываются через переменную реализации класса FastAPI.
+Я реализовала следующие эндпоинты для сущности сделки в файле <code>main.py</code>:</p>
+<pre><code class="language-python">@app.get(&quot;/deal_list&quot;)
+def deal_list() -&gt; List[Deal]:
+    return temp_db
+
+@app.get(&quot;/deal/{deal_id}&quot;)
+def deal_by_id(deal_id: int) -&gt; List[Deal]:
+    return [deal for deal in temp_db if deal.get(&quot;id&quot;) == deal_id]
+
+@app.post(&quot;/deal&quot;)
+def create_deal(deal: dict) -&gt; TypedDict('Response', {&quot;status&quot;: int, &quot;data&quot;: Deal}):
+    temp_db.append(deal)
+    return {&quot;status&quot;: 200, &quot;data&quot;: deal}
+
+@app.delete(&quot;/deal/{deal_id}&quot;)
+def delete_deal(deal_id: int):
+    for i, deal in enumerate(temp_db):
+        if deal.get(&quot;id&quot;) == deal_id:
+            temp_db.pop(i)
+            break
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+@app.put(&quot;/deal/{deal_id}&quot;)
+def delete_deal(deal_id: int, deal: dict) -&gt; List[Deal]:
+    for i, deal in enumerate(temp_db):
+        if deal.get(&quot;id&quot;) == deal_id:
+            temp_db[i] = deal
+    return temp_db
+</code></pre>
+<h2 id="5-api-books">5. Добавление API и данных для вложенного объекта Books</h2>
+<p>По условию задания в файл <code>main.py</code> был добавлен объект, хранящий книги и пользователей:</p>
+<pre><code class="language-python">books_db = [
+    {
+        &quot;id&quot;: 1,
+        &quot;user_id&quot;: 1,
+        &quot;title&quot;: &quot;Война и мир&quot;,
+        &quot;author&quot;: &quot;Лев Толстой&quot;,
+        &quot;photo&quot;: None,
+        &quot;description&quot;: &quot;Эпопея о жизни русского общества в эпоху наполеоновских войн&quot;,
+        &quot;genre&quot;: &quot;Roman&quot;,
+        &quot;language&quot;: &quot;RUSSIAN&quot;,
+        &quot;status&quot;: &quot;ACTIVE&quot;,
+        &quot;condition&quot;: &quot;GOOD&quot;,
+        &quot;created_at&quot;: &quot;2026-03-10T12:00:00&quot;
+    },
+    {
+        &quot;id&quot;: 2,
+        &quot;user_id&quot;: 2,
+        &quot;title&quot;: &quot;Jane Eyre&quot;,
+        &quot;author&quot;: &quot;Charlotte Bronte&quot;,
+        &quot;photo&quot;: &quot;https://example.com/jane-eyre.jpg&quot;,
+        &quot;description&quot;: &quot;A classic novel about love and independence&quot;,
+        &quot;genre&quot;: &quot;Roman&quot;,
+        &quot;language&quot;: &quot;ENGLISH&quot;,
+        &quot;status&quot;: &quot;ACTIVE&quot;,
+        &quot;condition&quot;: &quot;NEW&quot;,
+        &quot;created_at&quot;: &quot;2026-03-11T12:00:00&quot;
+    },
+    {
+        &quot;id&quot;: 3,
+        &quot;user_id&quot;: 1,
+        &quot;title&quot;: &quot;Краткая история времени&quot;,
+        &quot;author&quot;: &quot;Стивен Хокинг&quot;,
+        &quot;photo&quot;: None,
+        &quot;description&quot;: &quot;О происхождении Вселенной&quot;,
+        &quot;genre&quot;: &quot;SCIENCE&quot;,
+        &quot;language&quot;: &quot;RUSSIAN&quot;,
+        &quot;status&quot;: &quot;BOOKED&quot;,
+        &quot;condition&quot;: &quot;SATISFACTORY&quot;,
+        &quot;created_at&quot;: &quot;2026-03-12T12:00:00&quot;
+    }
+]
+
+users_db = [
+    {&quot;id&quot;: 1, &quot;username&quot;: &quot;dan&quot;, &quot;email&quot;: &quot;dan@mail.com&quot;},
+    {&quot;id&quot;: 2, &quot;username&quot;: &quot;pen&quot;, &quot;email&quot;: &quot;pen@mail.com&quot;},
+]
+</code></pre>
+<p>Также были добавлены эндпоинты для работы с книгами:</p>
+<pre><code class="language-python">@app.get(&quot;/book_list&quot;)
+def book_list() -&gt; List[Book]:
+    return books_db
+
+
+@app.get(&quot;/book/{book_id}&quot;)
+def book_by_id(book_id: int) -&gt; List[Book]:
+    return [book for book in books_db if book.get(&quot;id&quot;) == book_id]
+
+
+@app.post(&quot;/book&quot;)
+def create_book(book: Book) -&gt; TypedDict('Response', {&quot;status&quot;: int, &quot;data&quot;: Book}):
+    new_id = max([b.get(&quot;id&quot;) for b in books_db], default=0) + 1
+    book_to_append = book.model_dump()
+    book_to_append[&quot;id&quot;] = new_id
+    books_db.append(book_to_append)
+    return {&quot;status&quot;: 200, &quot;data&quot;: book}
+
+
+@app.delete(&quot;/book/{book_id}&quot;)
+def delete_book(book_id: int):
+    for i, book in enumerate(books_db):
+        if book.get(&quot;id&quot;) == book_id:
+            books_db.pop(i)
+            break
+    return {&quot;status&quot;: 201, &quot;message&quot;: &quot;delete&quot;}
+
+
+@app.put(&quot;/book/{book_id}&quot;)
+def update_book(book_id: int, book: Book) -&gt; List[Book]:
+    for l in books_db:
+        if l.get(&quot;id&quot;) == book_id:
+            book_to_append = book.model_dump()
+            temp_db.remove(l)
+            temp_db.append(book_to_append)
+    return books_db
+</code></pre></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../../../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "../../..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../../../js/base.js"></script>
+        <script src="../../../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>
